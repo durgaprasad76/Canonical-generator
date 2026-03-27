@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>EDI XML Canonical Editor</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface2: #f7f8fa;
+  --border: #e2e5eb;
+  --border2: #d0d4dc;
+  --accent-210: #c94f1e;
+  --accent-214: #2b5fa6;
+  --accent-ok: #1a7a4a;
+  --accent-err: #c0392b;
+  --text: #1a1714;
+  --text2: #5a5650;
+  --text3: #9a958e;
+  --mono: 'DM Mono', monospace;
+  --sans: 'Syne', sans-serif;
+  --radius: 6px;
+  --shadow: 0 1px 4px rgba(0,0,0,0.07);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--sans); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+/* ── HEADER ── */
+header {
+  background: #1a1714; color: #f5f2eb;
+  padding: 0 20px; height: 50px;
+  display: flex; align-items: center; gap: 14px; flex-shrink: 0;
+  position: relative;
+}
+.logo-wrap { display: flex; align-items: center; gap: 9px; }
+.logo-icon {
+  width: 28px; height: 28px; background: linear-gradient(135deg, #7c3aed, #4f46e5); border-radius: 5px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono); font-size: 9px; font-weight: 500; color: #fff; flex-shrink: 0;
+}
+header h1 { font-size: 13px; font-weight: 600; color: #f5f2eb; letter-spacing: 0.3px; white-space: nowrap; }
+.hdr-sep { width: 1px; height: 18px; background: #333; }
+.hdr-center { position: absolute; left: 50%; transform: translateX(-50%); }
+.hdr-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+
+/* ADD FILE BUTTON */
+.btn-add-file {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 20px; border-radius: 20px;
+  font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: 0.8px;
+  cursor: pointer; border: none; background: linear-gradient(135deg, #7c3aed, #4f46e5);
+  color: #fff;
+  transition: all 0.2s; box-shadow: 0 2px 10px rgba(124,58,237,0.4);
+}
+.btn-add-file:hover { background: linear-gradient(135deg, #6d28d9, #4338ca); box-shadow: 0 4px 16px rgba(124,58,237,0.6); transform: translateY(-1px); }
+.btn-add-file svg { flex-shrink: 0; }
+
+/* ── FILE TABS BAR ── */
+.file-tabs-bar {
+  background: #f0f1f4; border-bottom: 1px solid var(--border);
+  display: flex; align-items: stretch; flex-shrink: 0;
+  overflow-x: auto; height: 38px;
+}
+.file-tabs-bar::-webkit-scrollbar { height: 3px; }
+.file-tabs-bar::-webkit-scrollbar-thumb { background: var(--border2); }
+.file-tab {
+  display: flex; align-items: center; gap: 7px;
+  padding: 0 14px 0 12px; min-width: 140px; max-width: 200px;
+  border-right: 1px solid var(--border);
+  cursor: pointer; user-select: none; flex-shrink: 0;
+  background: #f0f1f4; transition: background 0.12s;
+  position: relative;
+}
+.file-tab:hover { background: #e8eaee; }
+.file-tab.active { background: #fff; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.file-tab.active.t210 { border-bottom-color: var(--accent-210); }
+.file-tab.active.t214 { border-bottom-color: var(--accent-214); }
+.file-tab-badge {
+  font-family: var(--mono); font-size: 9px; font-weight: 500;
+  padding: 1px 5px; border-radius: 3px; letter-spacing: 1px; flex-shrink: 0;
+}
+.file-tab.t210 .file-tab-badge { background: rgba(201,79,30,0.12); color: var(--accent-210); }
+.file-tab.t214 .file-tab-badge { background: rgba(43,95,166,0.12); color: var(--accent-214); }
+.file-tab-name { font-family: var(--mono); font-size: 11px; color: var(--text2); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-tab.active .file-tab-name { color: var(--text); }
+.file-tab-close {
+  width: 16px; height: 16px; border-radius: 3px; border: none; background: transparent;
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  color: var(--text3); font-size: 13px; line-height: 1; flex-shrink: 0;
+  transition: all 0.12s;
+}
+.file-tab-close:hover { background: rgba(0,0,0,0.1); color: var(--accent-err); }
+.file-tab-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-ok); flex-shrink: 0; }
+
+/* EMPTY STATE */
+.empty-state {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px; color: var(--text3); font-family: var(--mono); text-align: center;
+}
+.empty-state h2 { font-family: var(--sans); font-size: 18px; font-weight: 600; color: var(--text2); }
+.empty-state p { font-size: 12px; line-height: 1.7; max-width: 320px; }
+.empty-cards { display: flex; gap: 12px; margin-top: 8px; }
+.empty-card {
+  padding: 16px 22px; border-radius: var(--radius); border: 1px solid var(--border2);
+  background: var(--surface2); cursor: pointer; transition: all 0.18s; text-align: center;
+}
+.empty-card:hover { transform: translateY(-2px); border-color: var(--border); box-shadow: var(--shadow); }
+.empty-card .ec-num { font-family: var(--mono); font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+.empty-card .ec-lbl { font-size: 11px; color: var(--text2); }
+.empty-card.ec-210 .ec-num { color: var(--accent-210); }
+.empty-card.ec-214 .ec-num { color: var(--accent-214); }
+
+/* ── MAIN LAYOUT ── */
+.workspace { flex: 1; display: grid; grid-template-columns: 1fr 480px; overflow: hidden; }
+.editor-col { display: flex; flex-direction: column; overflow: hidden; border-right: 1px solid var(--border); }
+.preview-col { display: flex; flex-direction: column; background: #ffffff; overflow: hidden; border-left: 1px solid var(--border); }
+
+/* ── SECTION TABS (within editor) ── */
+.sec-tabs {
+  display: flex; border-bottom: 1px solid var(--border);
+  background: var(--surface2); padding: 0 18px; flex-shrink: 0; overflow-x: auto;
+}
+.sec-tabs::-webkit-scrollbar { height: 0; }
+.sec-tab {
+  font-family: var(--mono); font-size: 11px; letter-spacing: 1px; text-transform: uppercase;
+  padding: 11px 13px; cursor: pointer; border-bottom: 2px solid transparent;
+  color: var(--text3); transition: all 0.15s; white-space: nowrap;
+  background: none; border-top: none; border-left: none; border-right: none;
+}
+.sec-tab:hover { color: var(--text2); }
+.sec-tab.active.t210 { color: var(--accent-210); border-bottom-color: var(--accent-210); }
+.sec-tab.active.t214 { color: var(--accent-214); border-bottom-color: var(--accent-214); }
+
+/* ── PANEL BODY ── */
+.panel-body { flex: 1; overflow-y: auto; padding: 20px 22px 32px; }
+.sec-pane { display: none; animation: fadeIn 0.12s ease; }
+.sec-pane.active { display: block; }
+@keyframes fadeIn { from { opacity:0; transform:translateY(3px); } to { opacity:1; transform:translateY(0); } }
+
+/* ── UPLOAD ZONE ── */
+.upload-zone {
+  border: 2px dashed var(--border2); border-radius: var(--radius);
+  padding: 44px 24px; text-align: center; cursor: pointer;
+  transition: all 0.2s; background: var(--surface2); margin-bottom: 16px;
+}
+.upload-zone:hover, .upload-zone.drag { border-color: var(--uza-color, #888); background: rgba(128,128,128,0.04); }
+.upload-zone p { font-size: 13px; color: var(--text2); font-family: var(--mono); }
+.upload-zone strong { color: var(--uza-color, #888); }
+
+/* MODE TOGGLE */
+.mode-toggle { display: flex; border: 1px solid var(--border2); border-radius: var(--radius); overflow: hidden; margin-bottom: 14px; width: fit-content; }
+.mode-btn { display: flex; align-items: center; padding: 7px 15px; font-family: var(--mono); font-size: 11px; cursor: pointer; background: var(--surface2); border: none; color: var(--text3); transition: all 0.15s; }
+.mode-btn:hover { background: #eee; color: var(--text2); }
+.mode-btn.active { color: #fff; }
+.mode-btn.active.t210 { background: var(--accent-210); }
+.mode-btn.active.t214 { background: var(--accent-214); }
+.paste-area { width: 100%; height: 280px; background: var(--surface2); border: 1px solid var(--border2); border-radius: var(--radius); color: var(--text); font-family: var(--mono); font-size: 11px; padding: 12px; resize: vertical; outline: none; line-height: 1.6; transition: border-color 0.15s; }
+.paste-area::placeholder { color: var(--text3); }
+
+/* ── SECTIONS ── */
+.section { margin-bottom: 24px; }
+.sec-label { font-size: 10px; font-family: var(--mono); color: var(--accent-214); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+.sec-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+/* ── FIELDS ── */
+.fg { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.fg.c1 { grid-template-columns: 1fr; }
+.fg.c3 { grid-template-columns: 1fr 1fr 1fr; }
+.fw { display: grid; grid-template-columns: 1fr auto; gap: 4px; align-items: end; }
+.fw label { font-size: 10px; font-family: var(--mono); color: var(--text3); letter-spacing: 0.5px; text-transform: uppercase; grid-column: 1 / -1; }
+.fw input, .fw select { background: var(--surface2); border: 1px solid var(--border); border-radius: 5px; color: var(--text); font-family: var(--mono); font-size: 12px; padding: 7px 9px; outline: none; transition: border-color 0.15s; width: 100%; min-width: 0; }
+.fw input:focus, .fw select:focus { border-color: var(--focus-color, #888); }
+.copy-btn { width: 28px; height: 31px; border-radius: 5px; border: 1px solid var(--border); background: var(--surface2); cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--text3); transition: all 0.15s; flex-shrink: 0; padding: 0; }
+.copy-btn:hover { border-color: var(--focus-color, #888); color: var(--text); background: #eef; }
+.copy-btn.copied { border-color: var(--accent-ok); color: var(--accent-ok); background: rgba(26,122,74,0.07); }
+
+/* ── CARDS ── */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 13px; margin-bottom: 10px; box-shadow: var(--shadow); }
+.card-hd { display: flex; align-items: center; gap: 8px; margin-bottom: 11px; }
+.card-title { font-size: 12px; font-weight: 600; color: var(--text2); font-family: var(--mono); }
+.pill { font-family: var(--mono); font-size: 9px; padding: 2px 7px; border-radius: 3px; font-weight: 500; letter-spacing: 1px; }
+.pill-bt  { background: rgba(43,95,166,0.1); color: var(--accent-214); }
+.pill-sh  { background: rgba(26,122,74,0.1); color: var(--accent-ok); }
+.pill-cn  { background: rgba(201,79,30,0.1); color: var(--accent-210); }
+.pill-li  { background: rgba(100,80,60,0.1); color: var(--text2); }
+.pill-pick  { background: rgba(26,122,74,0.1); color: var(--accent-ok); }
+.pill-drop  { background: rgba(192,57,43,0.1); color: var(--accent-err); }
+.pill-equip { background: rgba(43,95,166,0.1); color: var(--accent-214); }
+
+/* LINE ITEMS */
+.li-card { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 11px 13px; margin-bottom: 8px; }
+.li-hd { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+.li-num { width: 22px; height: 22px; border-radius: 50%; background: var(--text); color: #fff; display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 10px; flex-shrink: 0; }
+.li-desc { font-size: 12px; font-family: var(--mono); color: var(--text2); flex: 1; }
+.li-tog { font-size: 13px; color: var(--text3); }
+.li-body { display: none; margin-top: 10px; }
+.li-body.open { display: block; }
+
+/* REF ROW */
+.ref-row { display: grid; grid-template-columns: 115px 1fr 72px 28px; gap: 8px; align-items: end; margin-bottom: 8px; }
+.btn-icon { width: 28px; height: 28px; border-radius: 4px; border: 1px solid var(--border); background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--text3); transition: all 0.12s; flex-shrink: 0; }
+.btn-icon:hover { border-color: var(--accent-err); color: var(--accent-err); }
+.btn-add-row { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; color: var(--accent-214); cursor: pointer; padding: 5px 0; background: none; border: none; }
+.btn-add-row:hover { color: var(--accent-210); }
+
+/* BUTTONS */
+.btn { padding: 8px 17px; border-radius: 5px; font-size: 12px; font-family: var(--mono); font-weight: 500; cursor: pointer; border: none; transition: all 0.15s; letter-spacing: 0.5px; }
+.btn-primary { color: #fff; }
+.btn-primary.t210 { background: var(--accent-210); }
+.btn-primary.t210:hover { background: #e05520; }
+.btn-primary.t214 { background: var(--accent-214); }
+.btn-primary.t214:hover { background: #3a6fba; }
+.btn-ghost { background: transparent; border: 1px solid var(--border2); color: var(--text2); }
+.btn-ghost:hover { border-color: var(--accent-214); color: var(--text); }
+.actions-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding-top: 8px; }
+
+/* PREVIEW */
+.preview-hd { padding: 10px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; background: #f7f8fa; }
+.preview-title { font-family: var(--mono); font-size: 10px; color: #888; letter-spacing: 2px; text-transform: uppercase; }
+.xml-out { flex: 1; padding: 16px 20px; font-family: var(--mono); font-size: 11px; color: #333; white-space: pre-wrap; word-break: break-all; line-height: 1.8; overflow-y: auto; background: #ffffff; }
+.xml-tag { color: #0969da; }
+.xml-attr { color: #953800; }
+.xml-val { color: #116329; }
+.no-preview { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #bbb; font-family: var(--mono); font-size: 12px; background: #ffffff; }
+
+/* STATUS BAR */
+.statusbar { padding: 6px 20px; border-top: 1px solid var(--border); background: var(--surface2); display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text3); transition: all 0.3s; }
+.dot.on { background: var(--accent-ok); box-shadow: 0 0 5px var(--accent-ok); }
+.status-txt { font-size: 11px; font-family: var(--mono); color: var(--text3); }
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+/* ── TOAST ── */
+.toast {
+  position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(20px);
+  padding: 11px 22px; border-radius: 8px; font-family: var(--mono); font-size: 12px;
+  font-weight: 500; letter-spacing: 0.3px; box-shadow: 0 4px 18px rgba(0,0,0,0.18);
+  z-index: 9999; opacity: 0; pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+  display: flex; align-items: center; gap: 9px;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast.success { background: #1a7a4a; color: #fff; }
+.toast.error   { background: #c0392b; color: #fff; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo-wrap">
+    <div class="logo-icon">EDI</div>
+    <h1>XML Canonical Editor</h1>
+  </div>
+  <div class="hdr-sep"></div>
+  <div class="hdr-center">
+    <button class="btn-add-file" onclick="openAddMenu()">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Add File
+    </button>
+  </div>
+</header>
+
+<!-- FILE TABS BAR -->
+<div class="file-tabs-bar" id="fileTabsBar"></div>
+
+<!-- WORKSPACE -->
+<div class="workspace" id="workspace">
+
+  <!-- EMPTY STATE -->
+  <div id="emptyState" style="grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;">
+    <div class="empty-state">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#ccc" stroke-width="1"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+      <h2>No files open</h2>
+      <p>Click <strong style="color:#7c3aed">+ Add File</strong> above to open an EDI XML file. Each file gets its own tab.</p>
+    </div>
+  </div>
+
+  <!-- EDITOR COL (hidden until file loaded) -->
+  <div class="editor-col" id="editorCol" style="display:none;">
+    <div class="sec-tabs" id="secTabs"></div>
+    <div class="panel-body" id="panelBody"></div>
+    <div class="statusbar">
+      <div class="dot" id="statusDot"></div>
+      <span class="status-txt" id="statusTxt">No file loaded</span>
+    </div>
+  </div>
+
+  <!-- PREVIEW COL (hidden until file loaded) -->
+  <div class="preview-col" id="previewCol" style="display:none;">
+    <div class="preview-hd">
+      <span class="preview-title">XML Preview</span>
+      <button id="refreshPreviewBtn" onclick="renderPreview()" title="Refresh Preview" style="display:flex;align-items:center;gap:5px;padding:5px 11px;border-radius:5px;border:1px solid var(--border2);background:var(--surface2);color:var(--text2);font-family:var(--mono);font-size:11px;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.borderColor='var(--accent-214)';this.style.color='var(--text)'" onmouseout="this.style.borderColor='var(--border2)';this.style.color='var(--text2)'">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        Refresh
+      </button>
+    </div>
+    <div id="noPreview" class="no-preview" style="display:none;">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      <span>No file loaded</span>
+    </div>
+    <pre id="xmlOut" class="xml-out" style="display:none"></pre>
+  </div>
+</div>
+
+<!-- HIDDEN FILE INPUTS -->
+<input type="file" id="fi210" accept=".xml" style="display:none" onchange="handleFileInput(this,'210')"/>
+<input type="file" id="fi214" accept=".xml" style="display:none" onchange="handleFileInput(this,'214')"/>
+<input type="file" id="fiAuto" accept=".xml" style="display:none" multiple onchange="handleAutoInput(this)"/>
+
+<script>
+// ══════════════════════════════════════════════════════
+// FILE STORE — each open file is an object:
+// { id, type ('210'|'214'), name, xmlDoc, tabEl, paneEl }
+// ══════════════════════════════════════════════════════
+const files = {};        // id → file object
+let activeId = null;
+let nextId = 1;
+
+const PARTY_PILLS = { BT:'pill-bt', SH:'pill-sh', CN:'pill-cn' };
+const PARTY_NAMES = { BT:'Bill To', SH:'Shipper', CN:'Consignee' };
+
+// ── ADD MENU ──
+function openAddMenu() {
+  // Simple inline chooser — toggle a small dropdown
+  const existing = document.getElementById('addMenuDrop');
+  if (existing) { existing.remove(); return; }
+  const drop = document.createElement('div');
+  drop.id = 'addMenuDrop';
+  drop.style.cssText = 'position:fixed;top:56px;left:50%;transform:translateX(-50%);background:#fff;border:1px solid #e0ddf8;border-radius:10px;box-shadow:0 8px 28px rgba(79,70,229,0.15);z-index:999;min-width:200px;overflow:hidden;';
+  drop.innerHTML = `
+    <div style="padding:6px 0;">
+      <div onclick="triggerUpload('210');this.closest('#addMenuDrop').remove()" style="padding:10px 18px;cursor:pointer;font-family:var(--mono);font-size:12px;display:flex;align-items:center;gap:10px;" onmouseover="this.style.background='#f5f3ff'" onmouseout="this.style.background=''">
+        <span style="background:rgba(201,79,30,0.12);color:var(--accent-210);font-size:9px;padding:1px 5px;border-radius:3px;letter-spacing:1px;font-weight:600;">210</span> Invoice XML
+      </div>
+      <div onclick="triggerUpload('214');this.closest('#addMenuDrop').remove()" style="padding:10px 18px;cursor:pointer;font-family:var(--mono);font-size:12px;display:flex;align-items:center;gap:10px;" onmouseover="this.style.background='#f5f3ff'" onmouseout="this.style.background=''">
+        <span style="background:rgba(43,95,166,0.12);color:var(--accent-214);font-size:9px;padding:1px 5px;border-radius:3px;letter-spacing:1px;font-weight:600;">214</span> Status XML
+      </div>
+      <div style="height:1px;background:#ede9fe;margin:4px 0;"></div>
+      <div onclick="document.getElementById('fiAuto').click();this.closest('#addMenuDrop').remove()" style="padding:10px 18px;cursor:pointer;font-family:var(--mono);font-size:12px;color:var(--text2);" onmouseover="this.style.background='#f5f3ff'" onmouseout="this.style.background=''">
+        📂 Open multiple files…
+      </div>
+    </div>`;
+  document.body.appendChild(drop);
+  setTimeout(() => document.addEventListener('click', function h(e){ if(!drop.contains(e.target)){drop.remove();document.removeEventListener('click',h);} }), 50);
+}
+
+function triggerUpload(type) {
+  document.getElementById('fi' + type).click();
+}
+
+function handleFileInput(input, type) {
+  for (const file of input.files) {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const text = e.target.result;
+      const is210 = text.includes('BeginningSegmentForCarriersInvoice') || text.includes('InvoiceNumber');
+      if (type === '210' && !is210) {
+        showToast('"' + file.name + '" is not a valid 210 Invoice XML', 'error');
+        return;
+      }
+      if (type === '214' && is210) {
+        showToast('"' + file.name + '" is not a valid 214 Status XML', 'error');
+        return;
+      }
+      const doc = new DOMParser().parseFromString(text, 'text/xml');
+      if (doc.querySelector('parsererror')) { showToast('Invalid XML: ' + file.name, 'error'); return; }
+      registerFile(file.name, type, doc);
+    };
+    reader.readAsText(file);
+  }
+  input.value = '';
+}
+
+function handleAutoInput(input) {
+  for (const file of input.files) {
+    // Auto-detect type from content or filename
+    const reader = new FileReader();
+    reader.onload = e => {
+      const text = e.target.result;
+      const type = text.includes('BeginningSegmentForCarriersInvoice') || text.includes('InvoiceNumber') ? '210' : '214';
+      const doc = new DOMParser().parseFromString(text, 'text/xml');
+      if (!doc.querySelector('parsererror')) registerFile(file.name, type, doc);
+    };
+    reader.readAsText(file);
+  }
+  input.value = '';
+}
+
+// ── DRAG & DROP on whole window ──
+document.body.addEventListener('dragover', e => { e.preventDefault(); });
+document.body.addEventListener('drop', e => {
+  e.preventDefault();
+  for (const file of e.dataTransfer.files) {
+    if (!file.name.endsWith('.xml')) continue;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const text = ev.target.result;
+      const type = text.includes('BeginningSegmentForCarriersInvoice') || text.includes('InvoiceNumber') ? '210' : '214';
+      const doc = new DOMParser().parseFromString(text, 'text/xml');
+      if (!doc.querySelector('parsererror')) registerFile(file.name, type, doc);
+      else showToast('Invalid XML: ' + file.name, 'error');
+    };
+    reader.readAsText(file);
+  }
+});
+
+function loadXMLFile(file, type) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    const doc = new DOMParser().parseFromString(e.target.result, 'text/xml');
+    if (doc.querySelector('parsererror')) { showToast('Invalid XML: ' + file.name, 'error'); return; }
+    registerFile(file.name, type, doc);
+  };
+  reader.readAsText(file);
+}
+
+// ── REGISTER A NEW FILE ──
+function registerFile(originalName, type, xmlDoc) {
+  const id = 'f' + (nextId++);
+  const displayName = originalName.replace(/\.xml$/i, '');
+  const outputName  = displayName + '.xml';
+
+  const fileObj = { id, type, name: displayName, outputName, xmlDoc, secTab: null };
+  files[id] = fileObj;
+
+  // Create file tab
+  const tab = document.createElement('div');
+  tab.className = 'file-tab t' + type;
+  tab.id = 'ft-' + id;
+  tab.innerHTML = `
+    <span class="file-tab-badge">${type}</span>
+    <span class="file-tab-name" title="${displayName}">${displayName}</span>
+    <div class="file-tab-dot"></div>
+    <button class="file-tab-close" onclick="closeFile('${id}',event)" title="Close">×</button>`;
+  tab.addEventListener('click', () => activateFile(id));
+  document.getElementById('fileTabsBar').appendChild(tab);
+
+  activateFile(id);
+}
+
+// ── ACTIVATE FILE ──
+function activateFile(id) {
+  const isSameFile = (activeId === id);
+  activeId = id;
+
+  // Update tab highlights
+  document.querySelectorAll('.file-tab').forEach(t => t.classList.remove('active'));
+  const ft = document.getElementById('ft-' + id);
+  if (ft) ft.classList.add('active');
+
+  // Show workspace
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('editorCol').style.display = 'flex';
+  document.getElementById('previewCol').style.display = 'flex';
+
+  const f = files[id];
+
+  // Render section tabs + panes for this file (only if switching files)
+  if (!isSameFile) renderEditorFor(f);
+
+  // Status
+  document.getElementById('statusDot').className = 'dot on';
+  document.getElementById('statusTxt').textContent = f.name + '.xml';
+
+  // Preview
+  renderPreview();
+}
+
+// ── CLOSE FILE ──
+function closeFile(id, e) {
+  e.stopPropagation();
+  const tab = document.getElementById('ft-' + id);
+  if (tab) tab.remove();
+  delete files[id];
+
+  const ids = Object.keys(files);
+  if (ids.length === 0) {
+    activeId = null;
+    document.getElementById('emptyState').style.display = 'flex';
+    document.getElementById('editorCol').style.display = 'none';
+    document.getElementById('previewCol').style.display = 'none';
+    document.getElementById('secTabs').innerHTML = '';
+    document.getElementById('panelBody').innerHTML = '';
+  } else if (activeId === id) {
+    activateFile(ids[ids.length - 1]);
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// RENDER EDITOR FOR A FILE
+// ══════════════════════════════════════════════════════
+function renderEditorFor(f) {
+  const secTabs  = document.getElementById('secTabs');
+  const panelBody = document.getElementById('panelBody');
+  secTabs.innerHTML = '';
+  panelBody.innerHTML = '';
+
+  if (f.type === '210') renderEditor210(f, secTabs, panelBody);
+  else                  renderEditor214(f, secTabs, panelBody);
+
+  // Set CSS focus color for this file's fields
+  document.documentElement.style.setProperty('--focus-color', f.type === '210' ? 'var(--accent-210)' : 'var(--accent-214)');
+}
+
+function makeSecTab(label, paneId, type, first, container) {
+  const btn = document.createElement('button');
+  btn.className = 'sec-tab' + (first ? ' active t' + type : '');
+  btn.textContent = label;
+  btn.dataset.pane = paneId;
+  btn.onclick = () => {
+    container.querySelectorAll('.sec-tab').forEach(t => t.classList.remove('active', 't210', 't214'));
+    document.querySelectorAll('.sec-pane').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active', 't' + type);
+    document.getElementById(paneId).classList.add('active');
+  };
+  container.appendChild(btn);
+  return btn;
+}
+
+function makePane(id, active, container) {
+  const div = document.createElement('div');
+  div.className = 'sec-pane' + (active ? ' active' : '');
+  div.id = id;
+  container.appendChild(div);
+  return div;
+}
+
+// ── SHARED DOM HELPERS ──
+function field(label, inputHTML) {
+  // Extract id from the input HTML to wire copy button
+  const idMatch = inputHTML.match(/id="([^"]+)"/);
+  const copyBtn = idMatch ? `<button type="button" class="copy-btn" onclick="copyField('${idMatch[1]}')" title="Copy"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>` : '';
+  return `<div class="fw"><label>${label}</label>${inputHTML}${copyBtn}</div>`;
+}
+function inp(id, type='text', extra='') { return `<input type="${type}" id="${id}" ${extra}/>`; }
+function section(label, content) { return `<div class="section"><div class="sec-label">${label}</div>${content}</div>`; }
+function fgrid(cols, ...fields) {
+  const cls = cols===1?'fg c1':cols===3?'fg c3':'fg';
+  return `<div class="${cls}">${fields.join('')}</div>`;
+}
+
+// ══════════════════════════════════════════════════════
+// EDI 210 EDITOR
+// ══════════════════════════════════════════════════════
+function renderEditor210(f, secTabs, panelBody) {
+  const fid = f.id;
+  const tabs = [
+    ['Header','header'], ['Parties','parties'],
+    ['Line Items','lineitems'], ['Summary','summary']
+  ];
+  tabs.forEach(([lbl, key], i) => makeSecTab(lbl, `${fid}-${key}`, '210', i===0, secTabs));
+
+  // HEADER PANE (now first/active)
+  const hdr = makePane(`${fid}-header`, true, panelBody);
+  hdr.innerHTML = `
+    ${section('Root Attributes', fgrid(2,
+      field('Customer ID',         inp(`${fid}-customerId`)),
+      field('Load ID',             inp(`${fid}-rootLoadId`)),
+      field('Sender ID',           inp(`${fid}-senderId`)),
+      field('Receiver ID',         inp(`${fid}-receiverId`)),
+      field('Message Name',        inp(`${fid}-messageName`)),
+      field('Created UTC DateTime',inp(`${fid}-createdUTC`,'datetime-local'))
+    ))}
+    ${section('Transaction Set', fgrid(2,
+      field('Control Number', inp(`${fid}-txCtrlNum`)),
+      field('Set Name',       inp(`${fid}-txSetName`))
+    ))}
+    ${section('Invoice Details', fgrid(2,
+      field('Invoice Number',   inp(`${fid}-invoiceNumber`)),
+      field('SCAC',             inp(`${fid}-scac`)),
+      field('Invoice Date',     inp(`${fid}-invoiceDate`,'datetime-local')),
+      field('Net Amount Due',   inp(`${fid}-netAmountDue`,'number')),
+      field('Delivery Date',    inp(`${fid}-deliveryDate`,'datetime-local')),
+      field('Pickup Date',      inp(`${fid}-pickupDate`,'datetime-local')),
+      field('Billing Date',     inp(`${fid}-billingDate`,'date')),
+      field('Shipment ID #',    inp(`${fid}-shipmentId`)),
+      field('Payment Method',   inp(`${fid}-paymentMethod`)),
+      field('Currency',         inp(`${fid}-currency`))
+    ))}
+    ${section('DateTimes', fgrid(2,
+      field('DateTime Qualifier 1', inp(`${fid}-dtQ1`)),
+      field('DateTime 1',           inp(`${fid}-dt1`,'datetime-local')),
+      field('DateTime Qualifier 2', inp(`${fid}-dtQ2`)),
+      field('DateTime 2',           inp(`${fid}-dt2`,'datetime-local'))
+    ))}
+    ${section('Equipment', fgrid(2,
+      field('Equipment Number',  inp(`${fid}-equipNum`)),
+      field('Equipment Type',    inp(`${fid}-equipType`)),
+      field('Description Code',  inp(`${fid}-equipDescCode`)),
+      field('Length',            inp(`${fid}-equipLength`))
+    ))}
+    <div class="section">
+      <div class="sec-label">References</div>
+      <div id="${fid}-refList"></div>
+      <button class="btn-add-row" onclick="addRef210('${fid}')">＋ Add Reference</button>
+    </div>
+    <div class="actions-row"><button class="btn btn-ghost" onclick="resetFile('${fid}')">↺ Reset</button></div>`;
+
+  // PARTIES PANE
+  makePane(`${fid}-parties`, false, panelBody);
+
+  // LINE ITEMS PANE
+  const liPane = makePane(`${fid}-lineitems`, false, panelBody);
+  // Add-line-item button appended after the list container
+  const liAddRow = document.createElement('div');
+  liAddRow.className = 'actions-row';
+  liAddRow.style.marginTop = '10px';
+  liAddRow.innerHTML = `<button class="btn-add-row" onclick="addLineItem210('${fid}')">＋ Add Line Item</button>`;
+  liPane.appendChild(liAddRow);
+
+  // SUMMARY PANE
+  const sum = makePane(`${fid}-summary`, false, panelBody);
+  sum.innerHTML = `
+    ${section('Total Weight & Charges', fgrid(2,
+      field('Weight',           inp(`${fid}-sumWeight`,'number')),
+      field('Weight Qualifier', inp(`${fid}-sumWeightQ`)),
+      field('Total Charges',    inp(`${fid}-sumCharges`,'number')),
+      field('Lading Quantity',  inp(`${fid}-sumLadingQty`,'number')),
+      field('Weight Unit Code', inp(`${fid}-sumWeightUnit`))
+    ))}
+    ${section('Transaction Set Trailer', fgrid(2,
+      field('Segments Count', inp(`${fid}-trailerSegments`,'number')),
+      field('Control Number', inp(`${fid}-trailerCtrl`))
+    ))}
+    <div class="actions-row">
+      <button class="btn btn-primary t210" onclick="download210('${fid}')">↓ Download 210 XML</button>
+      <button class="btn btn-ghost" onclick="resetFile('${fid}')">↺ Reset</button>
+    </div>`;
+
+  // Populate if xmlDoc exists
+  if (f.xmlDoc) populate210(fid, f.xmlDoc);
+}
+
+function sm210(fid, mode) {
+  document.getElementById(`${fid}-fMode`).style.display = mode==='file'?'block':'none';
+  document.getElementById(`${fid}-pMode`).style.display = mode==='paste'?'block':'none';
+  document.getElementById(`${fid}-mFile`).classList.toggle('active', mode==='file');
+  document.getElementById(`${fid}-mPaste`).classList.toggle('active', mode==='paste');
+}
+
+function reloadFile210(fid, file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    const text = e.target.result;
+    const is210 = text.includes('BeginningSegmentForCarriersInvoice') || text.includes('InvoiceNumber');
+    if (!is210) { showToast('"' + file.name + '" is not a valid 210 Invoice XML', 'error'); return; }
+    const doc = new DOMParser().parseFromString(text, 'text/xml');
+    if (doc.querySelector('parsererror')) { showToast('Invalid XML', 'error'); return; }
+    files[fid].xmlDoc = doc;
+    files[fid].name = file.name.replace(/\.xml$/i,'');
+    files[fid].outputName = files[fid].name + '.xml';
+    document.querySelector(`#ft-${fid} .file-tab-name`).textContent = files[fid].name;
+    populate210(fid, doc);
+    document.getElementById('statusTxt').textContent = files[fid].name + '.xml';
+    renderPreview();
+    // Switch to header
+    const headerTab = document.querySelector(`#secTabs .sec-tab[data-pane="${fid}-header"]`);
+    if(headerTab) headerTab.click();
+  };
+  reader.readAsText(file);
+}
+
+function loadPaste210(fid) {
+  const text = document.getElementById(`${fid}-pa`).value.trim();
+  const err  = document.getElementById(`${fid}-pe`);
+  err.style.display = 'none';
+  if(!text) { err.textContent='Please paste XML first.'; err.style.display='inline'; return; }
+  const doc = new DOMParser().parseFromString(text, 'text/xml');
+  if(doc.querySelector('parsererror')) { err.textContent='Invalid XML — check markup.'; err.style.display='inline'; return; }
+  files[fid].xmlDoc = doc;
+  populate210(fid, doc);
+  renderPreview();
+  const headerTab = document.querySelector(`#secTabs .sec-tab[data-pane="${fid}-header"]`);
+  if(headerTab) headerTab.click();
+}
+
+function g(id) { const el = document.getElementById(id); return el ? el.value || '' : ''; }
+function sv(id, val) { const el = document.getElementById(id); if(el) el.value = val||''; }
+function toDT(v) { return v ? v.substring(0,16) : ''; }
+function fromDT(v) { return v ? v + ':00' : ''; }
+function gEl(doc, tag) { return doc.getElementsByTagName(tag)[0]; }
+function getTxt(doc, tag) { const e = gEl(doc,tag); return e ? e.textContent : ''; }
+
+function populate210(fid, doc) {
+  const root = doc.documentElement;
+  sv(`${fid}-customerId`,  root.getAttribute('CustomerId'));
+  sv(`${fid}-rootLoadId`,  root.getAttribute('LoadId'));
+  sv(`${fid}-senderId`,    root.getAttribute('SenderId'));
+  sv(`${fid}-receiverId`,  root.getAttribute('ReceiverId'));
+  sv(`${fid}-messageName`, root.getAttribute('MessageName'));
+  sv(`${fid}-createdUTC`,  toDT(root.getAttribute('CreatedUTCDateTime')));
+
+  const txh = gEl(doc,'TransactionSetheader');
+  if(txh) { sv(`${fid}-txCtrlNum`, txh.getAttribute('TransactionSetControlNumber')); sv(`${fid}-txSetName`, txh.getAttribute('TransactionSetName')); }
+
+  const bsci = gEl(doc,'BeginningSegmentForCarriersInvoice');
+  if(bsci) {
+    sv(`${fid}-invoiceNumber`, bsci.getAttribute('InvoiceNumber'));
+    sv(`${fid}-scac`,          bsci.getAttribute('StandardCarrierAlphaCode'));
+    sv(`${fid}-invoiceDate`,   toDT(bsci.getAttribute('InvoiceDate')));
+    sv(`${fid}-netAmountDue`,  bsci.getAttribute('NetAmountDue'));
+    sv(`${fid}-deliveryDate`,  toDT(bsci.getAttribute('DeliveryDate')));
+    sv(`${fid}-pickupDate`,    toDT(bsci.getAttribute('PickupDate')));
+    sv(`${fid}-billingDate`,   bsci.getAttribute('BillingDate'));
+    sv(`${fid}-shipmentId`,    bsci.getAttribute('ShipmentIdentificationNumber'));
+    sv(`${fid}-paymentMethod`, bsci.getAttribute('ShipmentMethodOfPayment'));
+  }
+  const curr = gEl(doc,'Currency');
+  if(curr) sv(`${fid}-currency`, curr.getAttribute('BillingCurrencyCode'));
+
+  const dts = doc.getElementsByTagName('DateTime');
+  if(dts[0]) { sv(`${fid}-dtQ1`, dts[0].getAttribute('DateQualifier')); sv(`${fid}-dt1`, toDT(dts[0].getAttribute('Date'))); }
+  if(dts[1]) { sv(`${fid}-dtQ2`, dts[1].getAttribute('DateQualifier')); sv(`${fid}-dt2`, toDT(dts[1].getAttribute('Date'))); }
+
+  const eq = gEl(doc,'Equipment');
+  if(eq) { sv(`${fid}-equipNum`, eq.getAttribute('EquipmentNumber')); sv(`${fid}-equipType`, eq.getAttribute('EquipmentType')); sv(`${fid}-equipDescCode`, eq.getAttribute('EquipmentDescriptionCode')); sv(`${fid}-equipLength`, eq.getAttribute('EquipmentLength')); }
+
+  const rl = document.getElementById(`${fid}-refList`);
+  if(rl) { rl.innerHTML=''; for(let r of doc.getElementsByTagName('ReferenceInformation')) addRef210(fid, r.getAttribute('ReferenceInformationQualifier')||'', r.getAttribute('ReferenceInformation')||'', r.getAttribute('EDICode')||''); }
+
+  buildParties210(fid, doc);
+  buildLines210(fid, doc);
+
+  const twc = gEl(doc,'TotalWeightAndCharges');
+  if(twc) { sv(`${fid}-sumWeight`, twc.getAttribute('Weight')); sv(`${fid}-sumWeightQ`, twc.getAttribute('WeightQualifier')); sv(`${fid}-sumCharges`, twc.getAttribute('TotalCharges')); sv(`${fid}-sumLadingQty`, twc.getAttribute('LadingQuantity')); sv(`${fid}-sumWeightUnit`, twc.getAttribute('WeightUnitCode')); }
+  const tst = gEl(doc,'TransactionSetTrailer');
+  if(tst) { sv(`${fid}-trailerSegments`, tst.getAttribute('NumberOfIncludedSegments')); sv(`${fid}-trailerCtrl`, tst.getAttribute('TransactionSetControlNumber')); }
+}
+
+function addRef210(fid, q='', v='', e='') {
+  const rl = document.getElementById(`${fid}-refList`);
+  if(!rl) return;
+  const row = document.createElement('div');
+  row.className = 'ref-row';
+  row.innerHTML = `
+    <div class="fw"><label>Qualifier</label><input type="text" class="rq" value="${q}" placeholder="e.g. PO #"/></div>
+    <div class="fw"><label>Value</label><input type="text" class="rv" value="${v}"/></div>
+    <div class="fw"><label>EDI Code</label><input type="text" class="re" value="${e}" placeholder="PO"/></div>
+    <button class="btn-icon" onclick="this.parentElement.remove();renderPreview()">×</button>`;
+  rl.appendChild(row);
+  row.querySelectorAll('input').forEach(i => i.addEventListener('input', renderPreview));
+}
+
+function addRef214(fid, type='', id='') {
+  const rl = document.getElementById(`${fid}-ref214List`);
+  if(!rl) return;
+  const row = document.createElement('div');
+  row.className = 'ref-row';
+  row.style.gridTemplateColumns = '115px 1fr 28px';
+  row.innerHTML = `
+    <div class="fw"><label>Reference Type</label><input type="text" class="r214t" value="${type}" placeholder="e.g. PO"/></div>
+    <div class="fw"><label>Reference ID</label><input type="text" class="r214v" value="${id}"/></div>
+    <button class="btn-icon" onclick="this.parentElement.remove();renderPreview()">×</button>`;
+  rl.appendChild(row);
+  row.querySelectorAll('input').forEach(i => i.addEventListener('input', renderPreview));
+}
+
+function buildParties210(fid, doc) {
+  const c = document.getElementById(`${fid}-parties`);
+  if(!c) return;
+  c.innerHTML = '';
+  Array.from(doc.getElementsByTagName('Party')).forEach((p,idx) => {
+    const ne = p.getElementsByTagName('Name')[0], ae = p.getElementsByTagName('AddressInformation')[0], ge = p.getElementsByTagName('GeographicLocation')[0];
+    const code = ne ? ne.getAttribute('EntityIdentifierCode')||'' : '';
+    const div = document.createElement('div'); div.className='card';
+    div.innerHTML=`<div class="card-hd"><span class="pill ${PARTY_PILLS[code]||'pill-li'}">${code}</span><span class="card-title">${PARTY_NAMES[code]||code}</span></div>
+    <div class="fg">
+      ${field('Entity Code',    `<input type="text" data-p210="${fid}:${idx}" data-f="code" value="${code}"/>`)}
+      ${field('Name',           `<input type="text" data-p210="${fid}:${idx}" data-f="name" value="${ne?ne.getAttribute('Name')||'':''}"/>`)}
+      <div class="fw" style="grid-column:span 2">${`<label>Address Line 1</label><input type="text" data-p210="${fid}:${idx}" data-f="addr1" value="${ae?ae.getAttribute('AddressInformationLine1')||'':''}"/>`}</div>
+      ${field('City',     `<input type="text" data-p210="${fid}:${idx}" data-f="city"    value="${ge?ge.getAttribute('CityName')||'':''}"/>`)}
+      ${field('State',    `<input type="text" data-p210="${fid}:${idx}" data-f="state"   value="${ge?ge.getAttribute('StateOrProvinceCode')||'':''}"/>`)}
+      ${field('ZIP',      `<input type="text" data-p210="${fid}:${idx}" data-f="zip"     value="${ge?ge.getAttribute('PostalCode')||'':''}"/>`)}
+      ${field('Country',  `<input type="text" data-p210="${fid}:${idx}" data-f="country" value="${ge?ge.getAttribute('CountryCode')||'':''}"/>`)}
+    </div>`;
+    c.appendChild(div);
+  });
+  c.querySelectorAll('input').forEach(i => i.addEventListener('input', renderPreview));
+}
+
+function buildLines210(fid, doc) {
+  const c = document.getElementById(`${fid}-lineitems`);
+  if(!c) return;
+  // Remove only li-card elements, preserve the Add button row
+  Array.from(c.querySelectorAll('.li-card')).forEach(el => el.remove());
+  const addRow = c.querySelector('.actions-row');
+  Array.from(doc.getElementsByTagName('LineItem')).forEach((li,idx) => {
+    const an=li.getElementsByTagName('AssignedNumber')[0], dmn=li.getElementsByTagName('DescriptionMarksAndNumbers')[0];
+    const liqw=li.getElementsByTagName('LineItemQuantityAndWeight')[0], rac=li.getElementsByTagName('RateAndCharges')[0];
+    const desc=dmn?dmn.getAttribute('LadingDescription')||'':'', num=an?an.getAttribute('AssignedNumber')||'':'';
+    const div=document.createElement('div'); div.className='li-card';
+    div.innerHTML=`<div class="li-hd" onclick="toggleLI(this)">
+      <div class="li-num">${num||idx+1}</div>
+      <span class="li-desc">${desc||'Line Item '+(idx+1)}</span>
+      <span style="margin-left:auto;display:flex;align-items:center;gap:6px;">
+        <button class="btn-icon" title="Remove line item" style="color:var(--accent-err);border-color:var(--accent-err)" onclick="event.stopPropagation();removeLineItem210('${fid}',${idx})">×</button>
+        <span class="li-tog">▸</span>
+      </span>
+    </div>
+    <div class="li-body">
+      <div class="fg" style="margin-top:10px">
+        ${field('Assigned #',   `<input type="text"   data-l210="${fid}:${idx}" data-f="an"   value="${num}"/>`)}
+        ${field('Description',  `<input type="text"   data-l210="${fid}:${idx}" data-f="desc" value="${desc}"/>`)}
+        ${liqw?`${field('Qty (Billed)', `<input type="number" data-l210="${fid}:${idx}" data-f="bQty" value="${liqw.getAttribute('BilledRatedAsQuantity')||''}"/>`)}
+                ${field('Lading Qty',   `<input type="number" data-l210="${fid}:${idx}" data-f="lQty" value="${liqw.getAttribute('LadingQuantity')||''}"/>`)}
+                ${field('Weight',       `<input type="number" data-l210="${fid}:${idx}" data-f="wt"   value="${liqw.getAttribute('Weight')||''}"/>`)}
+                ${field('Weight Qual',  `<input type="text"   data-l210="${fid}:${idx}" data-f="wq"   value="${liqw.getAttribute('WeightQualifier')||''}"/>`)}` : ''}
+        ${rac?`${field('Freight Rate',      `<input type="number" data-l210="${fid}:${idx}" data-f="fr" value="${rac.getAttribute('FreightRate')||''}"/>`)}
+               ${field('Charge',            `<input type="number" data-l210="${fid}:${idx}" data-f="ch" value="${rac.getAttribute('Charge')||''}"/>`)}
+               ${field('Special Chg Code',  `<input type="text"   data-l210="${fid}:${idx}" data-f="sc" value="${rac.getAttribute('SpecialChargeOrAllowanceCode')||''}"/>`)}` : ''}
+      </div>
+    </div>`;
+    // Insert before the Add button row if it exists, otherwise append
+    if(addRow) c.insertBefore(div, addRow);
+    else c.appendChild(div);
+  });
+  c.querySelectorAll('input').forEach(i => i.addEventListener('input', renderPreview));
+}
+
+function removeLineItem210(fid, idx) {
+  const f = files[fid]; if(!f||!f.xmlDoc) return;
+  const doc = f.xmlDoc;
+  const allLines = Array.from(doc.getElementsByTagName('LineItem'));
+  if(allLines[idx]) allLines[idx].parentNode.removeChild(allLines[idx]);
+  buildLines210(fid, doc);
+  renderPreview();
+  showToast('Line item removed', 'success');
+}
+
+function addLineItem210(fid) {
+  const f = files[fid]; if(!f||!f.xmlDoc) return;
+  const doc = f.xmlDoc;
+  const allLines = Array.from(doc.getElementsByTagName('LineItem'));
+  const nextNum = allLines.length + 1;
+
+  // Build a new LineItem element mirroring the XML structure
+  const li = doc.createElement('LineItem');
+
+  const an = doc.createElement('AssignedNumber');
+  an.setAttribute('AssignedNumber', String(nextNum));
+  li.appendChild(an);
+
+  const dmn = doc.createElement('DescriptionMarksAndNumbers');
+  dmn.setAttribute('LadingLineItemNumber', String(nextNum));
+  dmn.setAttribute('LadingDescription', '');
+  li.appendChild(dmn);
+
+  const liqw = doc.createElement('LineItemQuantityAndWeight');
+  liqw.setAttribute('BilledRatedAsQuantity', '');
+  liqw.setAttribute('LadingQuantity', '');
+  liqw.setAttribute('Weight', '');
+  liqw.setAttribute('WeightQualifier', '');
+  li.appendChild(liqw);
+
+  const rac = doc.createElement('RateAndCharges');
+  rac.setAttribute('FreightRate', '');
+  rac.setAttribute('Charge', '');
+  rac.setAttribute('SpecialChargeOrAllowanceCode', '');
+  li.appendChild(rac);
+
+  // Append after last LineItem, or to documentElement if none exist
+  if(allLines.length > 0) {
+    allLines[allLines.length - 1].parentNode.insertBefore(li, allLines[allLines.length - 1].nextSibling);
+  } else {
+    doc.documentElement.appendChild(li);
+  }
+
+  // Re-render the line items UI
+  buildLines210(fid, doc);
+
+  // Re-attach the Add button (buildLines210 only fills the pane content without the button)
+  // The button lives outside the li-cards so it stays; just open the new item
+  const liPane = document.getElementById(`${fid}-lineitems`);
+  if(liPane) {
+    const cards = liPane.querySelectorAll('.li-card');
+    const last = cards[cards.length - 1];
+    if(last) {
+      const body = last.querySelector('.li-body');
+      const tog  = last.querySelector('.li-tog');
+      if(body) body.classList.add('open');
+      if(tog)  tog.textContent = '▾';
+    }
+  }
+  renderPreview();
+  showToast('New line item added', 'success');
+}
+
+function toggleLI(hd) {
+  const body = hd.nextElementSibling;
+  const tog  = hd.querySelector('.li-tog');
+  body.classList.toggle('open');
+  tog.textContent = body.classList.contains('open') ? '▾' : '▸';
+}
+
+function applyForm210(fid) {
+  const f = files[fid]; if(!f||!f.xmlDoc) return;
+  const doc = f.xmlDoc, root = doc.documentElement;
+  root.setAttribute('CustomerId',         g(`${fid}-customerId`));
+  root.setAttribute('LoadId',             g(`${fid}-rootLoadId`));
+  root.setAttribute('SenderId',           g(`${fid}-senderId`));
+  root.setAttribute('ReceiverId',         g(`${fid}-receiverId`));
+  root.setAttribute('MessageName',        g(`${fid}-messageName`));
+  root.setAttribute('CreatedUTCDateTime', fromDT(g(`${fid}-createdUTC`)));
+
+  const txh = gEl(doc,'TransactionSetheader');
+  if(txh) { txh.setAttribute('TransactionSetControlNumber', g(`${fid}-txCtrlNum`)); txh.setAttribute('TransactionSetName', g(`${fid}-txSetName`)); }
+
+  const bsci = gEl(doc,'BeginningSegmentForCarriersInvoice');
+  if(bsci) {
+    bsci.setAttribute('InvoiceNumber',                g(`${fid}-invoiceNumber`));
+    bsci.setAttribute('StandardCarrierAlphaCode',     g(`${fid}-scac`));
+    bsci.setAttribute('InvoiceDate',                  fromDT(g(`${fid}-invoiceDate`)));
+    bsci.setAttribute('NetAmountDue',                 g(`${fid}-netAmountDue`));
+    bsci.setAttribute('DeliveryDate',                 fromDT(g(`${fid}-deliveryDate`)));
+    bsci.setAttribute('PickupDate',                   fromDT(g(`${fid}-pickupDate`)));
+    bsci.setAttribute('BillingDate',                  g(`${fid}-billingDate`));
+    bsci.setAttribute('ShipmentIdentificationNumber', g(`${fid}-shipmentId`));
+    bsci.setAttribute('ShipmentMethodOfPayment',      g(`${fid}-paymentMethod`));
+  }
+  const curr = gEl(doc,'Currency');
+  if(curr) curr.setAttribute('BillingCurrencyCode', g(`${fid}-currency`));
+
+  const dts = doc.getElementsByTagName('DateTime');
+  if(dts[0]) { dts[0].setAttribute('DateQualifier', g(`${fid}-dtQ1`)); dts[0].setAttribute('Date', fromDT(g(`${fid}-dt1`))); }
+  if(dts[1]) { dts[1].setAttribute('DateQualifier', g(`${fid}-dtQ2`)); dts[1].setAttribute('Date', fromDT(g(`${fid}-dt2`))); }
+
+  const eq = gEl(doc,'Equipment');
+  if(eq) { eq.setAttribute('EquipmentNumber', g(`${fid}-equipNum`)); eq.setAttribute('EquipmentType', g(`${fid}-equipType`)); eq.setAttribute('EquipmentDescriptionCode', g(`${fid}-equipDescCode`)); eq.setAttribute('EquipmentLength', g(`${fid}-equipLength`)); }
+
+  const rp = gEl(doc,'ReferenceList');
+  if(rp) {
+    const ex = rp.getElementsByTagName('ReferenceInformation'); while(ex.length) rp.removeChild(ex[0]);
+    document.querySelectorAll(`#${fid}-refList .ref-row`).forEach(row => {
+      const el = doc.createElement('ReferenceInformation');
+      el.setAttribute('ReferenceInformationQualifier', row.querySelector('.rq').value);
+      el.setAttribute('ReferenceInformation',          row.querySelector('.rv').value);
+      el.setAttribute('EDICode',                       row.querySelector('.re').value);
+      rp.appendChild(el);
+    });
+  }
+
+  Array.from(doc.getElementsByTagName('Party')).forEach((p,idx) => {
+    const ne=p.getElementsByTagName('Name')[0], ae=p.getElementsByTagName('AddressInformation')[0], ge=p.getElementsByTagName('GeographicLocation')[0];
+    const gf = f2 => document.querySelector(`[data-p210="${fid}:${idx}"][data-f="${f2}"]`)?.value||'';
+    if(ne) { ne.setAttribute('EntityIdentifierCode', gf('code')); ne.setAttribute('Name', gf('name')); }
+    if(ae) ae.setAttribute('AddressInformationLine1', gf('addr1'));
+    if(ge) { ge.setAttribute('CityName', gf('city')); ge.setAttribute('StateOrProvinceCode', gf('state')); ge.setAttribute('PostalCode', gf('zip')); ge.setAttribute('CountryCode', gf('country')); }
+  });
+
+  Array.from(doc.getElementsByTagName('LineItem')).forEach((li,idx) => {
+    const gf = f2 => document.querySelector(`[data-l210="${fid}:${idx}"][data-f="${f2}"]`)?.value||null;
+    const an=li.getElementsByTagName('AssignedNumber')[0], dmn=li.getElementsByTagName('DescriptionMarksAndNumbers')[0];
+    const liqw=li.getElementsByTagName('LineItemQuantityAndWeight')[0], rac=li.getElementsByTagName('RateAndCharges')[0];
+    if(an) an.setAttribute('AssignedNumber', gf('an'));
+    if(dmn) { dmn.setAttribute('LadingLineItemNumber', gf('an')); dmn.setAttribute('LadingDescription', gf('desc')); }
+    if(liqw&&gf('bQty')!==null) { liqw.setAttribute('BilledRatedAsQuantity', gf('bQty')); liqw.setAttribute('LadingQuantity', gf('lQty')||''); if(gf('wt')) liqw.setAttribute('Weight', gf('wt')); if(gf('wq')) liqw.setAttribute('WeightQualifier', gf('wq')); }
+    if(rac&&gf('fr')!==null) { rac.setAttribute('FreightRate', gf('fr')); rac.setAttribute('Charge', gf('ch')); rac.setAttribute('SpecialChargeOrAllowanceCode', gf('sc')); }
+  });
+
+  const twc = gEl(doc,'TotalWeightAndCharges');
+  if(twc) { twc.setAttribute('Weight', g(`${fid}-sumWeight`)); twc.setAttribute('WeightQualifier', g(`${fid}-sumWeightQ`)); twc.setAttribute('TotalCharges', g(`${fid}-sumCharges`)); twc.setAttribute('LadingQuantity', g(`${fid}-sumLadingQty`)); twc.setAttribute('WeightUnitCode', g(`${fid}-sumWeightUnit`)); }
+  const tst = gEl(doc,'TransactionSetTrailer');
+  if(tst) { tst.setAttribute('NumberOfIncludedSegments', g(`${fid}-trailerSegments`)); tst.setAttribute('TransactionSetControlNumber', g(`${fid}-trailerCtrl`)); }
+}
+
+function download210(fid) {
+  const f = files[fid]; if(!f||!f.xmlDoc) return;
+  applyForm210(fid);
+  const xml = fmtXML(new XMLSerializer().serializeToString(f.xmlDoc));
+  dlFile(xml, f.outputName);
+  showToast('210 XML downloaded — ' + f.outputName, 'success');
+}
+
+// ══════════════════════════════════════════════════════
+// EDI 214 EDITOR
+// ══════════════════════════════════════════════════════
+function renderEditor214(f, secTabs, panelBody) {
+  const fid = f.id;
+  const tabs = [['Reference','reference'],['Equipment','equipment'],['Stops','stops'],['Totals','totals']];
+  tabs.forEach(([lbl,key],i) => makeSecTab(lbl, `${fid}-${key}`, '214', i===0, secTabs));
+
+  // REFERENCE PANE (now first/active)
+  const ref = makePane(`${fid}-reference`, true, panelBody);
+  ref.innerHTML = `
+    ${section('Reference Data', fgrid(2,
+      field('Customer ID',      inp(`${fid}-customerId`)),
+      field('SCAC',             inp(`${fid}-scac`)),
+      field('BOL',              inp(`${fid}-bol`)),
+      field('Load ID',          inp(`${fid}-loadId`)),
+      field('PRO',              inp(`${fid}-pro`)),
+      field('Mode',             inp(`${fid}-mode`)),
+      field('Load GUID',        inp(`${fid}-loadGuid`)),
+      field('Stop Sequence #',  inp(`${fid}-stopSeq`,'number'))
+    ))}
+    ${section('Business References', fgrid(2,
+      field('PO Reference ID', inp(`${fid}-poRef`)),
+      field('BM Reference ID', inp(`${fid}-bmRef`))
+    ))}
+    ${section('Shipment Dates', fgrid(2,
+      field('Delivery By Date',       inp(`${fid}-deliveryByDate`,'datetime-local')),
+      field('Original Delivery Date', inp(`${fid}-originalDeliveryDate`,'datetime-local'))
+    ))}
+    <div class="section">
+      <div class="sec-label">Extra References</div>
+      <div id="${fid}-ref214List"></div>
+      <button class="btn-add-row" onclick="addRef214('${fid}')">＋ Add Reference</button>
+    </div>
+    <div class="actions-row"><button class="btn btn-ghost" onclick="resetFile('${fid}')">↺ Reset</button></div>`;
+
+  // EQUIPMENT PANE
+  const eq = makePane(`${fid}-equipment`, false, panelBody);
+  eq.innerHTML = `
+    <div class="section">
+      <div class="sec-label">Status Detail</div>
+      <div class="card">
+        <div class="card-hd"><span class="pill pill-equip">STATUS</span><span class="card-title">Status Code &amp; DateTime</span></div>
+        ${fgrid(2, field('Status Code', inp(`${fid}-statusCode`)), field('Status DateTime', inp(`${fid}-statusDatetime`,'datetime-local')))}
+      </div>
+    </div>
+    <div class="section">
+      <div class="sec-label">Equipment Details</div>
+      <div class="card">
+        <div class="card-hd"><span class="pill pill-equip">EQUIPMENT</span><span class="card-title">Location &amp; Dispatch</span></div>
+        ${fgrid(2,
+          field('Equipment Number', inp(`${fid}-equipNum`)),
+          field('Equipment SCAC',   inp(`${fid}-equipScac`)),
+          field('Tractor Number',   inp(`${fid}-tractorNum`)),
+          field('City Name',        inp(`${fid}-equipCity`)),
+          field('State',            inp(`${fid}-equipState`)),
+          field('Dispatch City',    inp(`${fid}-dispatchCity`)),
+          field('Dispatch State',   inp(`${fid}-dispatchState`)),
+          field('Dispatch Date',    inp(`${fid}-dispatchDate`,'datetime-local')),
+          field('ETA to Shipper',   inp(`${fid}-etaToShipper`,'datetime-local'))
+        )}
+      </div>
+    </div>
+    <div class="actions-row"><button class="btn btn-ghost" onclick="resetFile('${fid}')">↺ Reset</button></div>`;
+
+  // STOPS PANE
+  const stops = makePane(`${fid}-stops`, false, panelBody);
+  stops.innerHTML = `
+    <div class="section">
+      <div class="sec-label">Pick Stop</div>
+      <div class="card">
+        <div class="card-hd"><span class="pill pill-pick">PICK</span><span class="card-title" id="${fid}-pickName">—</span></div>
+        ${fgrid(2,
+          field('Name',          inp(`${fid}-pickLocName`)),
+          field('Address 1',     inp(`${fid}-pickAddr1`)),
+          field('City',          inp(`${fid}-pickCity`)),
+          field('State',         inp(`${fid}-pickState`)),
+          field('Postal Code',   inp(`${fid}-pickZip`)),
+          field('Country',       inp(`${fid}-pickCountry`)),
+          field('Arrival Date',  inp(`${fid}-pickArrival`,'datetime-local')),
+          field('Departure Date',inp(`${fid}-pickDeparture`,'datetime-local'))
+        )}
+      </div>
+    </div>
+    <div class="section">
+      <div class="sec-label">Drop Stop</div>
+      <div class="card">
+        <div class="card-hd"><span class="pill pill-drop">DROP</span><span class="card-title" id="${fid}-dropName">—</span></div>
+        ${fgrid(2,
+          field('Name',          inp(`${fid}-dropLocName`)),
+          field('Address 1',     inp(`${fid}-dropAddr1`)),
+          field('City',          inp(`${fid}-dropCity`)),
+          field('State',         inp(`${fid}-dropState`)),
+          field('Postal Code',   inp(`${fid}-dropZip`)),
+          field('Country',       inp(`${fid}-dropCountry`)),
+          field('Arrival Date',  inp(`${fid}-dropArrival`,'datetime-local')),
+          field('Departure Date',inp(`${fid}-dropDeparture`,'datetime-local'))
+        )}
+      </div>
+    </div>
+    <div class="actions-row"><button class="btn btn-ghost" onclick="resetFile('${fid}')">↺ Reset</button></div>`;
+
+  // TOTALS PANE
+  const tot = makePane(`${fid}-totals`, false, panelBody);
+  tot.innerHTML = `
+    ${section('Shipment Totals', fgrid(2,
+      field('Total Weight',       inp(`${fid}-totalWeight`,'number')),
+      field('Total Handling Qty', inp(`${fid}-totalHandling`,'number')),
+      field('Total Package Qty',  inp(`${fid}-totalPackage`,'number'))
+    ))}
+    <div class="actions-row">
+      <button class="btn btn-primary t214" onclick="download214('${fid}')">↓ Download 214 XML</button>
+      <button class="btn btn-ghost" onclick="resetFile('${fid}')">↺ Reset</button>
+    </div>`;
+
+  if (f.xmlDoc) populate214(fid, f.xmlDoc);
+}
+
+function sm214(fid, mode) {
+  document.getElementById(`${fid}-fMode`).style.display = mode==='file'?'block':'none';
+  document.getElementById(`${fid}-pMode`).style.display = mode==='paste'?'block':'none';
+  document.getElementById(`${fid}-mFile`).classList.toggle('active', mode==='file');
+  document.getElementById(`${fid}-mPaste`).classList.toggle('active', mode==='paste');
+}
+
+function reloadFile214(fid, file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    const text = e.target.result;
+    const is210 = text.includes('BeginningSegmentForCarriersInvoice') || text.includes('InvoiceNumber');
+    if (is210) { showToast('"' + file.name + '" is not a valid 214 Status XML', 'error'); return; }
+    const doc = new DOMParser().parseFromString(text, 'text/xml');
+    if (doc.querySelector('parsererror')) { showToast('Invalid XML', 'error'); return; }
+    files[fid].xmlDoc = doc;
+    files[fid].name = file.name.replace(/\.xml$/i,'');
+    files[fid].outputName = files[fid].name + '.xml';
+    document.querySelector(`#ft-${fid} .file-tab-name`).textContent = files[fid].name;
+    populate214(fid, doc);
+    document.getElementById('statusTxt').textContent = files[fid].name + '.xml';
+    renderPreview();
+    const refTab = document.querySelector(`#secTabs .sec-tab[data-pane="${fid}-reference"]`);
+    if(refTab) refTab.click();
+  };
+  reader.readAsText(file);
+}
+
+function loadPaste214(fid) {
+  const text = document.getElementById(`${fid}-pa`).value.trim();
+  const err  = document.getElementById(`${fid}-pe`);
+  err.style.display = 'none';
+  if(!text) { err.textContent='Please paste XML first.'; err.style.display='inline'; return; }
+  const doc = new DOMParser().parseFromString(text, 'text/xml');
+  if(doc.querySelector('parsererror')) { err.textContent='Invalid XML — check markup.'; err.style.display='inline'; return; }
+  files[fid].xmlDoc = doc;
+  populate214(fid, doc);
+  renderPreview();
+  const refTab = document.querySelector(`#secTabs .sec-tab[data-pane="${fid}-reference"]`);
+  if(refTab) refTab.click();
+}
+
+function populate214(fid, doc) {
+  const root = doc.documentElement;
+  sv(`${fid}-customerId`, root.getAttribute('CustomerId'));
+  sv(`${fid}-scac`,       getTxt(doc,'Scac'));
+  sv(`${fid}-bol`,        getTxt(doc,'Bol'));
+  sv(`${fid}-loadId`,     getTxt(doc,'LoadId'));
+  sv(`${fid}-pro`,        getTxt(doc,'Pro'));
+  sv(`${fid}-mode`,       getTxt(doc,'Mode'));
+  sv(`${fid}-stopSeq`,    getTxt(doc,'StopSequenceNumber'));
+
+  for(let r of doc.getElementsByTagName('ReferenceType'))
+    if(r.textContent==='LoadGuid') { const n=r.parentElement.getElementsByTagName('ReferenceNumber')[0]; sv(`${fid}-loadGuid`, n?n.textContent:''); }
+
+  for(let b of doc.getElementsByTagName('BusinessReference')) {
+    if(b.getAttribute('referenceType')==='PO') sv(`${fid}-poRef`, b.getAttribute('referenceId'));
+    if(b.getAttribute('referenceType')==='BM') sv(`${fid}-bmRef`, b.getAttribute('referenceId'));
+  }
+
+  // Extra references (BusinessReference entries that are not PO or BM)
+  const rl214 = document.getElementById(`${fid}-ref214List`);
+  if(rl214) {
+    rl214.innerHTML = '';
+    for(let b of doc.getElementsByTagName('BusinessReference')) {
+      const rt = b.getAttribute('referenceType')||'';
+      if(rt !== 'PO' && rt !== 'BM') addRef214(fid, rt, b.getAttribute('referenceId')||'');
+    }
+  }
+
+  for(let d of doc.getElementsByTagName('Date')) {
+    const dt=d.getAttribute('dateType'), val=d.getAttribute('dateTime')||'';
+    if(dt==='DeliveryByDate')       sv(`${fid}-deliveryByDate`, toDT(val));
+    if(dt==='OriginalDeliveryDate') sv(`${fid}-originalDeliveryDate`, toDT(val));
+  }
+
+  const detail = doc.querySelector('Detail[statusCode]');
+  if(detail) {
+    sv(`${fid}-statusCode`,     detail.getAttribute('statusCode'));
+    sv(`${fid}-statusDatetime`, toDT(detail.getAttribute('statusdatetime')||''));
+    const eq = detail.getElementsByTagName('EquipmentLocation')[0];
+    if(eq) {
+      sv(`${fid}-equipNum`,      eq.getAttribute('equipmentNumber'));
+      sv(`${fid}-equipScac`,     eq.getAttribute('equipmentScac'));
+      sv(`${fid}-tractorNum`,    eq.getAttribute('tractorNumber'));
+      sv(`${fid}-equipCity`,     eq.getAttribute('cityName'));
+      sv(`${fid}-equipState`,    eq.getAttribute('stateOrProvince'));
+      sv(`${fid}-dispatchCity`,  eq.getAttribute('dispatchCity'));
+      sv(`${fid}-dispatchState`, eq.getAttribute('dispatchState'));
+      sv(`${fid}-dispatchDate`,  toDT(eq.getAttribute('dispatchDate')||''));
+      sv(`${fid}-etaToShipper`,  toDT(eq.getAttribute('etaToShipper')||''));
+    }
+  }
+
+  for(let s of doc.querySelectorAll('Detail[stopType]')) {
+    const type=s.getAttribute('stopType'), addr=s.getElementsByTagName('Address')[0];
+    if(!addr) continue;
+    const p = type==='Pick'?'pick':'drop';
+    const name = addr.getAttribute('name')||'';
+    sv(`${fid}-${p}LocName`, name);
+    sv(`${fid}-${p}Addr1`,   addr.getAttribute('address1'));
+    sv(`${fid}-${p}City`,    addr.getAttribute('city'));
+    sv(`${fid}-${p}State`,   addr.getAttribute('stateProvince'));
+    sv(`${fid}-${p}Zip`,     addr.getAttribute('postalCode'));
+    sv(`${fid}-${p}Country`, addr.getAttribute('country'));
+    const nameEl = document.getElementById(`${fid}-${p}Name`);
+    if(nameEl) nameEl.textContent = name||'—';
+    for(let d of addr.getElementsByTagName('Date')) {
+      const dt=d.getAttribute('dateType'), val=d.getAttribute('dateTime')||'';
+      if(dt==='ArrivalDate')   sv(`${fid}-${p}Arrival`,   toDT(val));
+      if(dt==='DepartureDate') sv(`${fid}-${p}Departure`, toDT(val));
+    }
+  }
+  sv(`${fid}-totalWeight`,   getTxt(doc,'TotalWeight'));
+  sv(`${fid}-totalHandling`, getTxt(doc,'TotalHandlingQty'));
+  sv(`${fid}-totalPackage`,  getTxt(doc,'TotalPackageQty'));
+}
+
+// Remove a node and clean up any adjacent whitespace-only text nodes left behind
+function removeNodeClean(node) {
+  const parent = node.parentElement;
+  if (!parent) return;
+  const prev = node.previousSibling;
+  const next = node.nextSibling;
+  parent.removeChild(node);
+  if (prev && prev.nodeType === 3 && !prev.textContent.trim()) parent.removeChild(prev);
+  if (next && next.nodeType === 3 && !next.textContent.trim()) parent.removeChild(next);
+}
+
+function applyForm214(fid) {
+  const f = files[fid]; if(!f||!f.xmlDoc) return;
+  const doc = f.xmlDoc, root = doc.documentElement;
+  root.setAttribute('CustomerId', g(`${fid}-customerId`));
+  const setT = (tag,val) => { const e=doc.getElementsByTagName(tag)[0]; if(e) e.textContent=val; };
+  setT('Scac',               g(`${fid}-scac`));
+  setT('Bol',                g(`${fid}-bol`));
+  setT('LoadId',             g(`${fid}-loadId`));
+  setT('Pro',                g(`${fid}-pro`));
+  setT('Mode',               g(`${fid}-mode`));
+  setT('StopSequenceNumber', g(`${fid}-stopSeq`));
+
+  for(let r of doc.getElementsByTagName('ReferenceType'))
+    if(r.textContent==='LoadGuid') { const n=r.parentElement.getElementsByTagName('ReferenceNumber')[0]; if(n) n.textContent=g(`${fid}-loadGuid`); }
+
+  for(let b of Array.from(doc.getElementsByTagName('BusinessReference'))) {
+    const rt = b.getAttribute('referenceType');
+    if(rt === 'PO') {
+      const val = g(`${fid}-poRef`);
+      if(val) b.setAttribute('referenceId', val);
+      else { removeNodeClean(b); }
+    }
+    if(rt === 'BM') {
+      const val = g(`${fid}-bmRef`);
+      if(val) b.setAttribute('referenceId', val);
+      else { removeNodeClean(b); }
+    }
+  }
+
+  // Write extra references — find parent of existing BusinessReferences to append/update
+  const existingBRs = Array.from(doc.getElementsByTagName('BusinessReference'));
+  const brParent = existingBRs.length ? existingBRs[0].parentElement : null;
+  if(brParent) {
+    // Remove any extra (non-PO, non-BM) BusinessReference elements first
+    for(let b of Array.from(doc.getElementsByTagName('BusinessReference'))) {
+      const rt = b.getAttribute('referenceType')||'';
+      if(rt !== 'PO' && rt !== 'BM') brParent.removeChild(b);
+    }
+    // Add from form
+    document.querySelectorAll(`#${fid}-ref214List .ref-row`).forEach(row => {
+      const el = doc.createElement('BusinessReference');
+      el.setAttribute('referenceType', row.querySelector('.r214t').value);
+      el.setAttribute('referenceId',   row.querySelector('.r214v').value);
+      brParent.appendChild(el);
+    });
+  }
+
+  for(let d of doc.getElementsByTagName('Date')) {
+    const dt = d.getAttribute('dateType');
+    if(dt==='DeliveryByDate')       d.setAttribute('dateTime', fromDT(g(`${fid}-deliveryByDate`)));
+    if(dt==='OriginalDeliveryDate') d.setAttribute('dateTime', fromDT(g(`${fid}-originalDeliveryDate`)));
+  }
+
+  const detail = doc.querySelector('Detail[statusCode]');
+  if(detail) {
+    detail.setAttribute('statusCode',     g(`${fid}-statusCode`));
+    detail.setAttribute('statusdatetime', fromDT(g(`${fid}-statusDatetime`)));
+    const eq = detail.getElementsByTagName('EquipmentLocation')[0];
+    if(eq) {
+      eq.setAttribute('equipmentNumber', g(`${fid}-equipNum`));
+      eq.setAttribute('equipmentScac',   g(`${fid}-equipScac`));
+      eq.setAttribute('cityName',        g(`${fid}-equipCity`));
+      eq.setAttribute('stateOrProvince', g(`${fid}-equipState`));
+      // Explicitly remove unwanted attributes from output
+      eq.removeAttribute('tractorNumber');
+      eq.removeAttribute('dispatchCity');
+      eq.removeAttribute('dispatchState');
+      eq.removeAttribute('dispatchDate');
+      eq.removeAttribute('etaToShipper');
+    }
+  }
+
+  for(let s of doc.querySelectorAll('Detail[stopType]')) {
+    const type=s.getAttribute('stopType'), addr=s.getElementsByTagName('Address')[0];
+    if(!addr) continue;
+    const p = type==='Pick'?'pick':'drop';
+    addr.setAttribute('name',          g(`${fid}-${p}LocName`));
+    addr.setAttribute('address1',      g(`${fid}-${p}Addr1`));
+    addr.setAttribute('city',          g(`${fid}-${p}City`));
+    addr.setAttribute('stateProvince', g(`${fid}-${p}State`));
+    addr.setAttribute('postalCode',    g(`${fid}-${p}Zip`));
+    addr.setAttribute('country',       g(`${fid}-${p}Country`));
+    for(let d of addr.getElementsByTagName('Date')) {
+      const dt = d.getAttribute('dateType');
+      if(dt==='ArrivalDate')   d.setAttribute('dateTime', fromDT(g(`${fid}-${p}Arrival`)));
+      if(dt==='DepartureDate') d.setAttribute('dateTime', fromDT(g(`${fid}-${p}Departure`)));
+    }
+  }
+  setT('TotalWeight',      g(`${fid}-totalWeight`));
+  setT('TotalHandlingQty', g(`${fid}-totalHandling`));
+  setT('TotalPackageQty',  g(`${fid}-totalPackage`));
+}
+
+function download214(fid) {
+  const f = files[fid]; if(!f||!f.xmlDoc) return;
+  applyForm214(fid);
+  const xml = fmtXML(new XMLSerializer().serializeToString(f.xmlDoc));
+  dlFile(xml, f.outputName);
+  showToast('214 XML downloaded — ' + f.outputName, 'success');
+}
+
+// ── RESET ──
+function resetFile(fid) {
+  const f = files[fid]; if(!f) return;
+  // Find the currently active pane and reset only its inputs
+  const activePaneEl = document.querySelector('.sec-pane.active');
+  if (activePaneEl) {
+    activePaneEl.querySelectorAll('input, select, textarea').forEach(el => { el.value = ''; });
+    if (f.xmlDoc) renderPreview();
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// PREVIEW & DOWNLOAD
+// ══════════════════════════════════════════════════════
+function renderPreview() {
+  const f = files[activeId]; if(!f||!f.xmlDoc) return;
+  let xml;
+  if(f.type==='210') { applyForm210(activeId); xml = fmtXML(new XMLSerializer().serializeToString(f.xmlDoc)); }
+  else               { applyForm214(activeId); xml = fmtXML(new XMLSerializer().serializeToString(f.xmlDoc)); }
+  document.getElementById('noPreview').style.display = 'none';
+  document.getElementById('xmlOut').style.display = 'block';
+  document.getElementById('xmlOut').innerHTML = hlXML(xml);
+}
+
+function fmtXML(xml) {
+  let out='', indent=0; const tab='  ';
+  xml.replace(/(>)(<)(\/*)/g,'$1\n$2$3').split('\n').forEach(node => {
+    if(!node.trim()) return;
+    if(node.match(/^<\/\w/)) indent--;
+    out += tab.repeat(Math.max(indent,0)) + node.trim() + '\n';
+    if(node.match(/^<\w[^>]*[^\/]>.*$/) && !node.match(/^<.+\/.+>/)) indent++;
+  });
+  return out.trim();
+}
+function hlXML(xml) {
+  xml = xml.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  xml = xml.replace(/(&lt;\/?[\w:]+)/g,'<span class="xml-tag">$1</span>');
+  xml = xml.replace(/([\w:-]+)=(&quot;[^&]*&quot;)/g,'<span class="xml-attr">$1</span>=<span class="xml-val">$2</span>');
+  return xml;
+}
+function dlFile(xml, fname) {
+  const blob = new Blob([xml], { type: 'application/xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fname;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// Copy field value to clipboard
+function copyField(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const val = el.value;
+  if (!val) return;
+  navigator.clipboard.writeText(val).then(() => {
+    // Find copy button next to this input
+    const btn = el.parentElement ? el.parentElement.querySelector('.copy-btn') : null;
+    if (btn) {
+      btn.classList.add('copied');
+      btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>`;
+      setTimeout(() => {
+        btn.classList.remove('copied');
+        btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+      }, 1500);
+    }
+  }).catch(() => {
+    // Fallback
+    el.select();
+    document.execCommand('copy');
+  });
+}
+
+
+function showToast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.className = 'toast ' + type;
+  t.innerHTML = type === 'success'
+    ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>${msg}`
+    : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>${msg}`;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+// Live preview on any input/change — robust delegated listener
+document.addEventListener('input', function(e) {
+  const f = files[activeId];
+  if (!f || !f.xmlDoc) return;
+  const panelBody = document.getElementById('panelBody');
+  if (panelBody && panelBody.contains(e.target)) {
+    renderPreview();
+  }
+}, true);
+
+document.addEventListener('change', function(e) {
+  const f = files[activeId];
+  if (!f || !f.xmlDoc) return;
+  const panelBody = document.getElementById('panelBody');
+  if (panelBody && panelBody.contains(e.target)) {
+    renderPreview();
+  }
+}, true);
+</script>
+
+<div id="toast" class="toast"></div>
+</body>
+</html>
